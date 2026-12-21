@@ -14,6 +14,13 @@ namespace Soenneker.Maf.Cache;
 /// <inheritdoc cref="IMafCache" />
 public sealed class MafCache : IMafCache
 {
+    private static readonly Action<ILogger, string, string?, Exception?> _creating =
+        LoggerMessage.Define<string, string?>(LogLevel.Information, default, "Creating a new AIAgent instance for id ({Id}), model ({ModelId})...");
+    private static readonly Action<ILogger, string, Exception?> _initialized =
+        LoggerMessage.Define<string>(LogLevel.Debug, default, "AIAgent instance ({Id}) has been initialized");
+    private static readonly Action<ILogger, string, Exception?> _removing =
+        LoggerMessage.Define<string>(LogLevel.Information, default, "Removing AIAgent instance ({Id})...");
+
     private readonly ILogger<MafCache> _logger;
     private readonly SingletonDictionary<AIAgent, MafOptions> _agents;
 
@@ -28,13 +35,12 @@ public sealed class MafCache : IMafCache
         if (options?.AgentFactory == null)
             throw new ArgumentNullException(nameof(options), "MafOptions.AgentFactory must be set.");
 
-        _logger.LogInformation("Creating a new AIAgent instance for id ({Id}), model ({ModelId})...", id, options.ModelId);
+        _creating(_logger, id, options.ModelId, null);
 
         AIAgent agent = await options.AgentFactory(options, cancellationToken)
                                      .NoSync();
 
-        if (_logger.IsEnabled(LogLevel.Debug))
-            _logger.LogDebug("AIAgent instance ({Id}) has been initialized", id);
+        _initialized(_logger, id, null);
         return agent;
     }
 
@@ -48,7 +54,7 @@ public sealed class MafCache : IMafCache
 
     public ValueTask<bool> Remove(string id, CancellationToken cancellationToken = default)
     {
-        _logger.LogInformation("Removing AIAgent instance ({Id})...", id);
+        _removing(_logger, id, null);
         return _agents.Remove(id, cancellationToken);
     }
 
